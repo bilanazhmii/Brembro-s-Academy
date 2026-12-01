@@ -1,0 +1,23 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js build output
+/.next
+/out
+/build
+
+# local environment values; never commit secrets
+.env*
+!.env.example
+
+# logs and package-manager cache
+*.log
+.pnpm-store
+
+# operating system and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
