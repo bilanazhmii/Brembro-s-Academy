@@ -156,7 +156,10 @@ authForm.addEventListener("submit", async (event) => {
       window.setTimeout(() => authDialog.close(), 500);
     }
   } catch (error) {
-    setAuthMessage(error.message || "Tidak dapat memproses akun. Coba lagi.", "error");
+    const message = error.message?.includes("Email domain is not allowed")
+      ? "Gunakan email kerja yang domainnya telah diizinkan oleh pengelola."
+      : error.message || "Tidak dapat memproses akun. Coba lagi.";
+    setAuthMessage(message, "error");
   } finally {
     authSubmit.disabled = false;
   }
@@ -256,8 +259,14 @@ async function registerForCourse(courseId, button) {
     const result = Array.isArray(data) ? data[0] : data;
     if (result?.status === "already_registered") {
       updateCourseStatus("Anda sudah terdaftar pada kursus ini.", "success");
-    } else {
+    } else if (result?.status === "registered") {
       updateCourseStatus("Pendaftaran berhasil dikirim.", "success");
+    } else if (result?.status === "full") {
+      updateCourseStatus("Kursus ini sudah mencapai kapasitas.", "error");
+    } else if (result?.status === "unavailable") {
+      updateCourseStatus("Kursus ini tidak tersedia untuk pendaftaran.", "error");
+    } else {
+      throw new Error("Sesi login tidak valid. Silakan masuk kembali.");
     }
   } catch (error) {
     updateCourseStatus(error.message || "Pendaftaran belum dapat diproses. Silakan coba lagi.", "error");
@@ -268,40 +277,57 @@ async function registerForCourse(courseId, button) {
 }
 
 async function initializeSupabase() {
-  const config = window.BREMBO_SUPABASE_CONFIG || {};
-  if (!config.url || !config.anonKey) {
-    authSubmit.disabled = true;
-    updateCourseStatus("Penghubung Supabase belum dikonfigurasi. Setelah backend siap, kursus yang dipublikasikan akan muncul di sini.");
-    return;
-  }
-  authSubmit.disabled = false;
+  authSubmit.disabled = true;
   setAuthMessage("Menghubungkan ke Brembo Academy…");
-  updateCourseStatus("Memuat kursus…");
+  updateCourseStatus("Memeriksa koneksi portal…");
   try {
+    const response = await fetch("/api/supabase/config", { cache: "no-store" });
+    if (!response.ok) throw new Error("Konfigurasi Supabase belum dapat dimuat.");
+    const config = await response.json();
+    if (!config.ready || !config.url || !config.publishableKey) {
+      setAuthMessage("Koneksi Supabase belum dikonfigurasi.", "error");
+      updateCourseStatus("Portal belum terhubung ke project Supabase.", "error");
+      return;
+    }
+
     const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
-    supabase = createClient(config.url, config.anonKey, {
+    supabase = createClient(config.url, config.publishableKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
-    authSubmit.disabled = false;
-    setAuthMessage("Masuk menggunakan akun Brembo Academy.");
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
+    authSubmit.disabled = false;
+    setAuthMessage("Masuk menggunakan akun Brembo Academy.");
     updateAuthUI(data.session?.user || null);
-    await loadCourses();
+    if (data.session?.user) await loadCourses();
+    else updateCourseStatus("Masuk untuk melihat kursus yang tersedia.");
+
     supabase.auth.onAuthStateChange((_event, session) => {
       updateAuthUI(session?.user || null);
-      loadCourses();
+      if (session?.user) {
+        void loadCourses();
+      } else {
+        courseList.replaceChildren();
+        courseList.hidden = true;
+        updateCourseStatus("Masuk untuk melihat kursus yang tersedia.");
+      }
     });
   } catch (error) {
     supabase = null;
     authSubmit.disabled = true;
-    setAuthMessage("Koneksi belum berhasil. Periksa URL, key publik, dan akses jaringan.", "error");
+    setAuthMessage("Koneksi belum berhasil. Periksa konfigurasi Supabase.", "error");
     updateCourseStatus(error.message || "Kursus belum dapat dimuat. Periksa konfigurasi Supabase.", "error");
   }
 }
 
 async function loadCourses() {
   if (!supabase) return;
+  if (!currentUser) {
+    courseList.replaceChildren();
+    courseList.hidden = true;
+    updateCourseStatus("Masuk untuk melihat kursus yang tersedia.");
+    return;
+  }
   updateCourseStatus("Memuat kursus…");
   const { data, error } = await supabase
     .from("courses")

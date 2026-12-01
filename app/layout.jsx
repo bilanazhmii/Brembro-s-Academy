@@ -23,7 +23,6 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         {children}
-        <Script src="/supabase-config.js" strategy="beforeInteractive" />
         <Script src="/script.js" strategy="afterInteractive" />
       </body>
     </html>

@@ -1,6 +1,6 @@
 # Brembo Academy
 
-Portal pelatihan Brembo Academy, dimigrasikan ke Next.js App Router untuk deployment di Vercel. Tampilan, stylesheet, katalog area, dan interaksi yang ada dipertahankan sebagai fondasi migrasi.
+Portal pelatihan Brembo Academy, dimigrasikan ke Next.js App Router untuk deployment di Vercel. Tampilan portal dipertahankan; login per pengguna dan pendaftaran kursus memakai Supabase Auth serta RLS.
 
 ## Menjalankan lokal
 
@@ -18,16 +18,19 @@ pnpm build
 pnpm start
 ```
 
+Untuk menghubungkan Supabase, salin `.env.example` ke `.env.local`, lalu isi `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` dari project Anda.
+
 ## Struktur utama
 
 - `app/layout.jsx` — metadata, font, dan pemuatan skrip browser.
 - `app/page.jsx` — halaman prerendered dari markup di `content/site.html`.
-- `app/globals.css` — stylesheet visual portal yang telah ada.
+- `app/globals.css` — stylesheet visual portal.
+- `app/api/supabase/config/route.js` — mengirim URL dan publishable/anon key yang aman untuk browser.
 - `content/site.html` — sumber markup halaman; skrip di dalam sumber tidak dieksekusi.
 - `public/script.js` — interaksi katalog, autentikasi, dan pendaftaran.
-- `public/supabase-config.js` — URL dan key publik Supabase.
-- `SUPABASE_INTEGRATION.md` — kontrak schema/RPC dan catatan keamanan Supabase.
+- `supabase/migrations/` — schema akun, allowlist domain, kursus, pendaftaran, dan kebijakan RLS.
+- `SUPABASE_INTEGRATION.md` — langkah setup dan catatan keamanan.
 
 ## Vercel
 
-Hubungkan repository ini sebagai proyek Next.js di Vercel; build menggunakan perintah `pnpm build` dan Vercel mendeteksi Next.js secara otomatis. Jangan commit rahasia, `service_role` key, atau password database. Supabase belum dikonfigurasi dan frontend belum mengklaim bahwa login/pendaftaran sudah aktif.
+Hubungkan repository sebagai proyek Next.js di Vercel, lalu atur environment variables Supabase pada Project Settings. Build menggunakan `pnpm build` dan Vercel mendeteksi Next.js secara otomatis. Terapkan migration SQL ke project Supabase dan isi allowlist domain sebelum mengaktifkan sign-up internal. Jangan commit rahasia, `service_role` key, atau password database.
