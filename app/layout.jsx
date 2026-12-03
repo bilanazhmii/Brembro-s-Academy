@@ -1,5 +1,5 @@
-import Script from "next/script";
 import "./globals.css";
+import "./portal.css";
 
 export const metadata = {
   title: "Brembo Academy | Pelatihan dan pengembangan",
@@ -23,7 +23,6 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         {children}
-        <Script src="/script.js" strategy="afterInteractive" />
       </body>
     </html>
   );

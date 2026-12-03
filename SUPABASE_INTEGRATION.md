@@ -13,9 +13,9 @@ Atur dua environment variable berikut di Vercel untuk semua environment yang dip
 
 Setelah mengatur variabel di Vercel, redeploy agar fungsi Next.js memakai konfigurasi tersebut. Aktifkan konfirmasi email di Supabase Auth dan masukkan domain produksi/preview portal pada pengaturan URL/redirect Auth sebelum digunakan.
 
-## Batasi pendaftaran ke email internal
+## Pendaftaran staf dengan allowlist domain
 
-Migration membuat `public.allowed_email_domains` dan trigger database yang menolak pembuatan akun bila domain email belum diizinkan. Daftar ini kosong secara sengaja (fail-closed), jadi pendaftaran akun tetap tertolak sampai pengelola mengizinkan domain perusahaan. Di Supabase SQL Editor, ganti contoh berikut dengan domain yang benar, tanpa tanda `@`:
+Migration awal membuat `public.allowed_email_domains` dan trigger database yang menolak signup staf bila domain email belum diizinkan. Aturan ini tetap dipertahankan oleh migration portal wali. Daftar domain kosong secara sengaja (fail-closed), jadi pendaftaran staf tertolak sampai pengelola mengizinkan domain perusahaan. Di Supabase SQL Editor, ganti contoh berikut dengan domain yang benar, tanpa tanda `@`:
 
 ```sql
 insert into public.allowed_email_domains (domain)
@@ -24,6 +24,12 @@ on conflict (domain) do nothing;
 ```
 
 Tambahkan satu baris untuk tiap domain resmi. Tabel tersebut tidak dapat dibaca atau diubah dari browser; hanya pemilik proyek/pengelola database yang mengaturnya. Jangan mengandalkan validasi domain di JavaScript sebagai kontrol keamanan.
+
+## Portal orang tua/wali
+
+Orang tua memakai email pribadi melalui halaman `/wali/daftar` untuk meminta link registrasi; mereka tidak membuat akun wali publik secara langsung. Setelah admin menyetujui alamat email, akun baru diundang dari Supabase Dashboard → Authentication → Users. Trigger database hanya menandai akun sebagai wali jika alamat itu memiliki permintaan yang telah disetujui. Bila email sudah memiliki akun Auth, persetujuan admin menautkan akun yang ada sebagai wali tanpa membuat akun atau mengirim undangan duplikat. Email harus terverifikasi, lalu admin tetap menyetujui status akun wali.
+
+Halaman `/wali/login` dan `/wali/portal` menangani login, pemulihan kata sandi, permintaan tautan NIS, serta data siswa yang telah ditautkan dan disetujui. Halaman `/admin/login` dan `/admin/portal` terpisah; admin hanya ditetapkan lewat daftar `academy_admins` oleh pemilik database. Portal wali/admin menggunakan Supabase Auth dan RLS, bukan Vercel Connect atau secret key di browser.
 
 ## Membuat schema
 
@@ -34,6 +40,8 @@ Terapkan `supabase/migrations/20261201170000_academy_auth_courses.sql` satu kali
 - tabel `course_enrollments` dengan pemilik `user_id` dan batas satu pendaftaran per orang per kursus;
 - kebijakan RLS agar pengguna hanya dapat membaca profil dan pendaftarannya sendiri; kursus hanya terbaca setelah login;
 - RPC `register_for_course(p_course_id uuid)` yang memeriksa login, status publikasi, kapasitas, dan pendaftaran ganda di database secara atomik.
+
+Untuk menambah portal wali, tinjau lalu jalankan `supabase/migrations/20261203190000_parent_portal_simulation.sql` setelah migration awal. Script portal disiapkan saja dan **belum dijalankan**. Script mempertahankan allowlist staf, tidak mengubah tabel/password lama, dan tidak otomatis menganggap pengguna Auth lama sebagai wali. Lihat `BACKEND_SIMULATION_GUIDE.md` untuk bootstrap admin serta skenario uji.
 
 Contoh menambahkan kursus sebagai pengelola di SQL Editor:
 
@@ -49,7 +57,7 @@ values (
 );
 ```
 
-Kapasitas `NULL` berarti tidak dibatasi. Pendaftaran baru bisa diproses setelah kursus dipublikasikan. Aplikasi belum menyediakan dashboard admin untuk membuat atau mengubah kursus; kelola kursus melalui akses tepercaya Supabase sampai alur admin terverifikasi dibuat.
+Kapasitas `NULL` berarti tidak dibatasi. Pendaftaran baru bisa diproses setelah kursus dipublikasikan. Portal admin saat ini menangani undangan wali, persetujuan akun, dan tautan NIS; dashboard untuk membuat atau mengubah kursus belum tersedia, jadi kelola kursus melalui akses tepercaya Supabase.
 
 ## Vercel Connect dan batas izin
 
@@ -57,8 +65,9 @@ Vercel Connect `getToken`/`startAuthorization` meminta token akses ke API pengel
 
 ## Yang harus dipastikan sebelum peluncuran
 
-1. Masukkan domain perusahaan yang benar ke `allowed_email_domains`.
-2. Aktifkan verifikasi email dan uji sign-up dengan satu email yang diizinkan serta satu yang ditolak.
-3. Terapkan migration, masukkan kursus, lalu uji dua akun berbeda: masing-masing hanya boleh membaca pendaftarannya sendiri.
-4. Jangan menambahkan key service-role ke frontend. Jangan mempercayai role yang dikirim browser; fitur admin harus menggunakan peran yang diverifikasi server/database.
-5. Tentukan kebijakan pembatalan, penghapusan akun, dan retensi data sebelum portal dipakai luas.
+1. Masukkan domain staf yang benar ke `allowed_email_domains`.
+2. Aktifkan verifikasi email dan uji signup staf dengan domain yang diizinkan serta ditolak, kemudian uji undangan wali khusus dengan email yang disetujui.
+3. Terapkan migration portal secara manual hanya setelah meninjau `BACKEND_SIMULATION_GUIDE.md`; uji akun Auth lama dan pastikan akun tersebut tidak otomatis menjadi wali.
+4. Masukkan kursus, lalu uji dua akun peserta berbeda: masing-masing hanya boleh membaca pendaftarannya sendiri.
+5. Jangan menambahkan key service-role ke frontend. Jangan mempercayai role yang dikirim browser; fitur admin harus menggunakan peran yang diverifikasi server/database.
+6. Tentukan kebijakan pembatalan, penghapusan akun, dan retensi data sebelum portal dipakai luas.

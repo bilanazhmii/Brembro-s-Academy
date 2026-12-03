@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import Script from "next/script";
 
 const sourcePath = join(process.cwd(), "content", "site.html");
 const source = readFileSync(sourcePath, "utf8");
@@ -15,5 +16,10 @@ const pageMarkup = bodyMatch[1]
   .trim();
 
 export default function HomePage() {
-  return <div dangerouslySetInnerHTML={{ __html: pageMarkup }} />;
+  return (
+    <>
+      <div dangerouslySetInnerHTML={{ __html: pageMarkup }} />
+      <Script src="/script.js" strategy="afterInteractive" />
+    </>
+  );
 }
