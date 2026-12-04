@@ -127,8 +127,9 @@ begin
 end;
 $function$;
 
--- Consume one previously approved, email-specific request at Auth account creation.
--- Email domains are not treated as proof of guardian status; the request and later approvals are.
+-- Mark an approved email as a guardian before Auth insertion, but do not claim the
+-- request yet: claimed_user_id references auth.users and the new row is not there
+-- until the BEFORE trigger returns.
 create or replace function private.consume_approved_guardian_invitation()
 returns trigger
 language plpgsql
@@ -155,11 +156,41 @@ begin
   new.raw_app_meta_data := coalesce(new.raw_app_meta_data, '{}'::jsonb)
     || jsonb_build_object('portal_role', 'guardian');
 
-  update public.guardian_registration_requests
-     set status = 'claimed',
-         claimed_user_id = new.id,
-         claimed_at = now()
-   where id = invitation_id;
+  return new;
+end;
+$function$;
+
+-- Claim the invitation only after the new Auth row exists, satisfying the FK.
+create or replace function private.claim_approved_guardian_invitation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  invitation_id uuid;
+begin
+  if lower(coalesce(new.raw_app_meta_data ->> 'portal_role', '')) <> 'guardian' then
+    return new;
+  end if;
+
+  select request.id
+    into invitation_id
+    from public.guardian_registration_requests as request
+   where request.requested_email = lower(btrim(coalesce(new.email, '')))
+     and request.status = 'approved'
+     and request.claimed_user_id is null
+   order by request.requested_at asc
+   limit 1
+   for update;
+
+  if invitation_id is not null then
+    update public.guardian_registration_requests
+       set status = 'claimed',
+           claimed_user_id = new.id,
+           claimed_at = now()
+     where id = invitation_id;
+  end if;
 
   return new;
 end;
@@ -249,12 +280,17 @@ $function$;
 
 -- Recreate only this migration's own triggers; leave both legacy allowlist triggers enabled.
 drop trigger if exists academy_require_approved_guardian_invitation on auth.users;
+drop trigger if exists academy_claim_approved_guardian_invitation on auth.users;
 drop trigger if exists academy_authorize_guardian_email_change on auth.users;
 drop trigger if exists academy_create_pending_guardian_account on auth.users;
 
 create trigger academy_require_approved_guardian_invitation
 before insert on auth.users
 for each row execute function private.consume_approved_guardian_invitation();
+
+create trigger academy_claim_approved_guardian_invitation
+after insert on auth.users
+for each row execute function private.claim_approved_guardian_invitation();
 
 create trigger academy_authorize_guardian_email_change
 before update of email on auth.users

@@ -56,7 +56,9 @@ export function readableError(error, fallback) {
   if (/approved invitation|required|invitation/i.test(message)) {
     return "Email ini belum memiliki undangan yang disetujui sekolah. Minta wali mengirim permintaan akses terlebih dahulu.";
   }
-  if (/invalid login credentials/i.test(message)) return "Email atau kata sandi belum cocok.";
+  if (/invalid login credentials/i.test(message)) {
+    return "Email atau kata sandi belum cocok. Akun harus sudah ada di Supabase Auth, emailnya terverifikasi, dan kata sandinya sama persis.";
+  }
   if (/email not confirmed/i.test(message)) return "Konfirmasi email melalui tautan yang dikirim Supabase sebelum masuk.";
   if (/already registered|duplicate key|unique constraint/i.test(message)) return "Permintaan sudah tercatat. Jika alamat ini disetujui, admin akan menindaklanjuti.";
   if (/student record not found/i.test(message)) return "NIS belum dapat diverifikasi. Periksa kembali angka yang dimasukkan atau hubungi admin sekolah.";
