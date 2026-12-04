@@ -10,6 +10,10 @@
 -- Skrip idempoten. Jika dijalankan ulang, kata sandi demo baru akan dibuat;
 -- salin nilai password_demo_only dari hasil query terakhir.
 -- Jangan kirim/commit hasil password itu ke GitHub.
+-- PENTING: penyisipan langsung ke auth.users/auth.identities adalah teknik
+-- seeding internal yang tidak didukung sebagai API produksi. Gunakan hanya
+-- untuk simulasi ini; aplikasi nyata harus membuat pengguna via Supabase Auth
+-- Admin API dari backend tepercaya atau melalui Dashboard.
 -- ============================================================================
 
 -- 0. Prasyarat: domain email staf di allowlist dan hash bcrypt tersedia.
